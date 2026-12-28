@@ -1,6 +1,6 @@
 // Tiene in memoria il gioco: dopo la prima volta parte subito, anche senza rete.
 // VERSIONE viene scritta a ogni compilazione (vite.config.ts).
-const CACHE = 'coastliner-my7jbo6x'
+const CACHE = 'coastliner-my7q1ioo'
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) => {
   event.waitUntil(

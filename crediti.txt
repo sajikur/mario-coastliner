@@ -1,0 +1,8 @@
+Mario Coastliner e' una versione modificata di Coastliner Nabeul Edition di Bechir Lahoueg (licenza MIT dichiarata),
+https://github.com/Bechir-Lahoueg/Coastliner-NabeulEdition , a sua volta basato su Storm Passage.
+
+Mappe: (c) OpenStreetMap contributors, licenza ODbL.
+Rilievi: Copernicus DEM GLO-30, (c) DLR e.V. 2010-2014 e (c) Airbus Defence and Space GmbH 2014-2018, forniti nell'ambito di COPERNICUS da Unione Europea ed ESA.
+Fondali: EMODnet Bathymetry Consortium (2022), CC BY 4.0.
+
+E' un gioco: non usarlo per navigare davvero.

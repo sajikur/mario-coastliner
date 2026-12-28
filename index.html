@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#07101b" />
+    <meta name="color-scheme" content="dark" />
+    <title>Mario Coastliner</title>
+    <meta name="claude:search" content="Mario Coastliner, gioco di barca 3D nel browser. Si guida un battello lungo coste italiane reali: Golfo di Napoli da Ischia a Capri, Calabria da Paola a Scalea, Sardegna da Capo Pecora a Masua. Mare, cielo e meteo realistici, pilota automatico, carta nautica, comandi touch. Simulatore di navigazione, boat game." />
+    <link rel="icon" href="icona-192.png" />
+    <link rel="apple-touch-icon" href="icona-192.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        width: 100%;
+        overflow: hidden;
+        background: #07101b;
+        color: #f1f5fc;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        cursor: grab;
+        outline: 0;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      canvas.idle {
+        cursor: none;
+      }
+      #settings {
+        position: fixed;
+        top: max(12px, calc(env(safe-area-inset-top) + 6px));
+        left: max(12px, calc(env(safe-area-inset-left) + 6px));
+        z-index: 2; /* the open panel covers the HUD */
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #fullscreen-button {
+        position: absolute;
+        top: 0;
+        left: 52px;
+      }
+      #settings-button,
+      #fullscreen-button {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border-radius: 50%;
+        border: 1px solid transparent;
+        color: #ffffffe0;
+        background: #0613213d;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #settings-button svg,
+      #fullscreen-button svg {
+        filter: drop-shadow(0 1px 2px #020912cf);
+      }
+      #settings-button:is(:hover, [aria-expanded='true']) {
+        color: white;
+        background: #081523b3;
+        border-color: #ffffff38;
+      }
+      #settings-panel {
+        position: absolute;
+        top: calc(100% + 8px);
+        width: min(334px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+        border-radius: 18px;
+        background: #071624e6;
+        border: 1px solid #bddfff38;
+        box-shadow: 0 8px 32px #0109114d;
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        /* Never taller than the screen: scroll inside, below the button. */
+        max-height: calc(100dvh - 76px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        touch-action: pan-y;
+      }
+      #credits {
+        margin: 0;
+        padding: 10px 16px 12px;
+        font-size: 11px;
+        line-height: 1.45;
+        color: #c1d0dc;
+        grid-column: 1 / -1;
+      }
+      #settings-panel label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 17px 18px;
+        font-size: 16px;
+        font-weight: 600;
+        cursor: pointer;
+        touch-action: pan-y;
+      }
+      #settings-panel small {
+        display: block;
+        margin-top: 4px;
+        color: #c1d0dc;
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 1.4;
+      }
+      #settings-panel [role='switch'] {
+        appearance: none;
+        -webkit-appearance: none;
+        flex: none;
+        margin: 0;
+        width: 46px;
+        height: 28px;
+        padding: 3px;
+        border-radius: 16px;
+        background: #5b6a78;
+        cursor: pointer;
+      }
+      #settings-panel [role='switch']::before {
+        content: '';
+        display: block;
+        width: 22px;
+        height: 22px;
+        background: white;
+        border-radius: 50%;
+        box-shadow: 0 1px 3px #02111e66;
+      }
+      #settings-panel [role='switch']:checked {
+        background: #19888f;
+      }
+      #settings-panel [role='switch']:checked::before {
+        transform: translateX(18px);
+      }
+      #settings :focus-visible {
+        outline: 2px solid #ffbc74;
+        outline-offset: 3px;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #settings-panel [role='switch']::before { transition: transform 0.16s; }
+        #settings-panel [role='switch'] { transition: background-color 0.16s; }
+      }
+      #notice {
+        position: fixed;
+        left: 50%;
+        bottom: max(7vh, env(safe-area-inset-bottom));
+        transform: translateX(-50%);
+        background: #030c14d9;
+        padding: 10px 17px;
+        border-radius: 8px;
+        pointer-events: none;
+        font-size: 14px;
+        line-height: 1.6;
+        opacity: 0;
+        transition: opacity 0.22s;
+        max-width: 94vw;
+        width: max-content;
+        text-align: center;
+        word-break: keep-all;
+      }
+      #touch {
+        --edge: max(18px, calc(4.5dvh + env(safe-area-inset-bottom)));
+        --size: clamp(94px, 25vmin, 112px);
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #stick,
+      #zoom {
+        position: fixed;
+        bottom: var(--edge);
+        touch-action: none;
+        opacity: 0.78;
+        transition: opacity 0.14s ease-out;
+      }
+      #stick.live,
+      #zoom:has(.live, :active, :focus-visible) {
+        opacity: 1;
+      }
+      #stick {
+        bottom: calc(var(--edge) + 12px);
+        left: max(clamp(24px, 5.8vw, 62px), calc(env(safe-area-inset-left) + 10px));
+        width: var(--size);
+        height: var(--size);
+        border-radius: 50%;
+        box-shadow:
+          inset 0 0 0 1px #ffffff99,
+          0 0 5px #06142340;
+        background: #04162738;
+        cursor: grab;
+      }
+      #stick::after {
+        content: '';
+        position: absolute;
+        inset: 35%;
+        border-radius: 50%;
+        background: #f5fbffbf;
+        box-shadow: 0 1px 6px #06142366;
+        transform: translate(var(--x, 0px), var(--y, 0px));
+        transition: transform 0.13s ease-out;
+      }
+      #stick.live::after {
+        background: #f5fbffed;
+        transition: none;
+      }
+      #zoom {
+        right: 0;
+        width: max(56px, calc(36px + env(safe-area-inset-right)));
+        color: white;
+        filter: drop-shadow(0 1px 1.5px #020b15e6);
+      }
+      #zoom button {
+        display: grid;
+        justify-items: end;
+        align-items: center;
+        width: 100%;
+        height: 44px;
+        padding: 0 9px 0 0;
+        border: 0;
+        appearance: none;
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #zoom svg {
+        width: 13px;
+        height: 13px;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+      }
+      #slider {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        justify-content: space-between;
+        height: clamp(108px, 36vmin, 168px);
+        cursor: ns-resize;
+        touch-action: none;
+      }
+      #slider i {
+        height: 1px;
+        width: 7px;
+        background: #ffffff9e;
+        pointer-events: none;
+      }
+      #slider i:nth-child(3n + 1) {
+        width: 12px;
+      }
+      #slider i:nth-child(6n + 1) {
+        width: 19px;
+        background: #ffffffeb;
+      }
+      #slider::after {
+        content: '';
+        position: absolute;
+        right: 0;
+        bottom: var(--zoom);
+        transform: translateY(50%);
+        width: 34px;
+        height: 3px;
+        border-radius: 2px 0 0 2px;
+        background: currentColor;
+        box-shadow: 0 0 3px #08172880;
+      }
+      #zoom :focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: -2px;
+      }
+      @media (max-height: 340px) {
+        #zoom {
+          bottom: max(4px, env(safe-area-inset-bottom));
+        }
+        #slider {
+          height: 96px;
+        }
+      }
+      #notice.warning {
+        color: #ff6a4a;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-shadow: 0 0 18px #ff3a1a80;
+      }
+      #notice.visible {
+        opacity: 1;
+      }
+      #hud {
+        position: fixed;
+        top: max(12px, calc(env(safe-area-inset-top) + 6px));
+        right: max(12px, calc(env(safe-area-inset-right) + 6px));
+        z-index: 1;
+        display: grid;
+        justify-items: end;
+        gap: 6px;
+        pointer-events: none;
+        user-select: none;
+        -webkit-user-select: none;
+        font-size: 13px;
+        line-height: 1.4;
+        color: #f6f5f0;
+        text-shadow: 0 1px 2px #000a;
+      }
+      #hud[hidden],
+      #settings-panel label[hidden] {
+        display: none;
+      }
+      #hud .row {
+        display: flex;
+        gap: 10px;
+        padding: 5px 10px;
+        border-radius: 8px;
+        background: #0613213d;
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+      }
+      #hud-compass {
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+      }
+      #hud-next,
+      #hud-place,
+      #hud-drive {
+        font-size: 12px;
+        color: #dbe7f1;
+      }
+      #hud-boost[hidden] {
+        display: none;
+      }
+      #hud-drive {
+        font-variant-numeric: tabular-nums;
+        color: #c9d6e2;
+        white-space: pre;
+      }
+      #hud-drive[hidden] {
+        display: none;
+      }
+      #hud-cinema {
+        font-size: 12px;
+        color: #ffd9a8;
+        font-variant-numeric: tabular-nums;
+      }
+      #hud .row[hidden] {
+        display: none;
+      }
+      #sounder {
+        width: 160px;
+        height: 64px;
+        border-radius: 8px;
+        background: #0613213d;
+        cursor: default;
+      }
+      #sounder[hidden] {
+        display: none;
+      }
+      /* The rescue call (features.md §7 H): under the map while the boat is
+         out of fuel or stuck, then the rescue's status. */
+      #rescue {
+        display: block;
+        width: 160px;
+        margin-top: 4px;
+        padding: 6px 8px;
+        border: 1px solid #ffd24a80;
+        border-radius: 8px;
+        background: #0613219a;
+        color: #ffd24a;
+        font: 600 12px system-ui, sans-serif;
+        cursor: pointer;
+        text-align: center;
+        pointer-events: auto;
+        touch-action: manipulation;
+      }
+      @media (pointer: coarse) {
+        #rescue {
+          min-height: 44px;
+        }
+      }
+      #rescue:disabled {
+        color: #bddfff;
+        border-color: #bddfff40;
+        cursor: default;
+      }
+      #rescue[hidden] {
+        display: none;
+      }
+      #bigmap {
+        --top: max(12px, calc(env(safe-area-inset-top) + 6px));
+        --right: max(12px, calc(env(safe-area-inset-right) + 6px));
+        --bottom: max(14px, calc(env(safe-area-inset-bottom) + 6px));
+        --left: max(12px, calc(env(safe-area-inset-left) + 6px));
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+        background: #0b1b2b;
+        overflow: hidden;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #bigmap[hidden] {
+        display: none;
+      }
+      #bigmap canvas {
+        position: absolute;
+        inset: 0;
+      }
+      #bigmap button {
+        display: grid;
+        place-items: center;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0;
+        border: 1px solid #bddfff38;
+        border-radius: 14px;
+        background: #071624e6;
+        color: #f1f5fc;
+        font: 600 14px/1.25 system-ui, sans-serif;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #bigmap button:active {
+        background: #12304a;
+      }
+      #bigmap button:focus-visible,
+      #minimap:focus-visible {
+        outline: 2px solid #ffbc74;
+        outline-offset: 2px;
+      }
+      #bigmap .close {
+        position: absolute;
+        top: var(--top);
+        right: var(--right);
+        border-radius: 50%;
+      }
+      #bigmap .tools {
+        position: absolute;
+        top: calc(var(--top) + 60px);
+        right: var(--right);
+        display: grid;
+        gap: 8px;
+      }
+      #bigmap .legend {
+        position: absolute;
+        top: var(--top);
+        left: var(--left);
+        display: grid;
+        gap: 4px;
+        padding: 8px 11px;
+        border-radius: 10px;
+        background: #071624b3;
+        color: #f1f5fc;
+        font: 600 12px/1.3 system-ui, sans-serif;
+        pointer-events: none;
+      }
+      #bigmap .legend b {
+        font-size: 14px;
+      }
+      #bigmap .legend span {
+        border-bottom: 3px solid;
+        padding-bottom: 2px;
+        white-space: nowrap;
+      }
+      #bigmap .routes {
+        position: absolute;
+        bottom: var(--bottom);
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+        width: max-content;
+        max-width: calc(100vw - var(--left) - var(--right));
+      }
+      #bigmap .routes button {
+        padding: 6px 12px;
+      }
+      #bigmap .routes small {
+        color: #c1d0dc;
+        font-size: 12px;
+        font-weight: 400;
+      }
+      #bigmap .routes button[aria-pressed='true'] {
+        border-color: #ffd24a;
+        color: #ffd24a;
+      }
+      #hud-auto, #hud-boost {
+        color: #ffd24a;
+        font-weight: 600;
+      }
+      #minimap {
+        width: 160px;
+        height: 160px;
+        border-radius: 50%;
+        background: #0613213d;
+        cursor: pointer;
+        pointer-events: auto; /* the rest of the HUD lets touches through */
+        touch-action: manipulation;
+      }
+      #settings-panel select {
+        appearance: none;
+        -webkit-appearance: none;
+        font: inherit;
+        font-size: 14px;
+        color: inherit;
+        background: #0e2236
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23c1d0dc' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E")
+          no-repeat right 10px center;
+        border: 1px solid #bddfff38;
+        border-radius: 8px;
+        padding: 6px 28px 6px 10px;
+        max-width: 160px;
+        text-overflow: ellipsis;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #settings-panel select:disabled {
+        opacity: 0.5;
+      }
+      /* Phones, upright and on their side (the same test as in hud.ts). */
+      @media (max-width: 640px), (max-height: 500px) {
+        #minimap {
+          width: 110px;
+          height: 110px;
+        }
+        #hud .row:has(#hud-place) {
+          display: none;
+        }
+        #settings-panel {
+          width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+          max-width: 440px;
+          background: #071624f5;
+        }
+        /* The name and its control on one line, the detail under both. */
+        #settings-panel label:not([hidden]) {
+          display: grid;
+          grid-template-columns: auto minmax(0, 1fr);
+          align-content: center;
+          gap: 3px 14px;
+          padding: 9px 16px;
+          border-top: 1px solid #bddfff1f;
+        }
+        #settings-panel label:first-child {
+          border-top: 0;
+        }
+        #settings-panel label > span {
+          display: contents;
+        }
+        #settings-panel small {
+          grid-row: 2;
+          grid-column: 1 / -1;
+          margin: 0;
+        }
+        #settings-panel :is(select, [role='switch']) {
+          grid-row: 1;
+          grid-column: 2;
+          justify-self: end;
+        }
+        #settings-panel [role='switch'] {
+          margin: 8px 0;
+        }
+        #settings-panel select {
+          width: 100%;
+          max-width: 220px;
+          height: 44px;
+          font-size: 16px; /* smaller makes iOS zoom the page on focus */
+        }
+      }
+      /* On its side a phone is short: the map beside the readouts, clear of
+         the zoom slider, and the settings in two columns. */
+      @media (max-height: 500px) {
+        #hud {
+          padding-right: 104px;
+        }
+        #minimap {
+          position: absolute;
+          top: 0;
+          right: 0;
+          width: 96px;
+          height: 96px;
+        }
+      }
+      /* The smallest phones: the call stays clear of the zoom slider. */
+      @media (max-width: 640px) and (max-height: 600px) {
+        #rescue {
+          margin-right: 56px;
+        }
+      }
+      @media (max-height: 500px) and (min-width: 560px) {
+        #settings-panel:not([hidden]) {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          max-width: 700px;
+        }
+        #settings-panel label:nth-child(2) {
+          border-top: 0;
+        }
+      }
+      #loading {
+        position: fixed;
+        inset: 0;
+        z-index: 3;
+        isolation: isolate;
+        overflow: hidden;
+        background: #08121e;
+        color: #f6f5f0;
+        transition: opacity 0.32s ease-out;
+      }
+      #loading img,
+      #loading::after {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: 50% 54%;
+        z-index: -2;
+      }
+      #loading::after {
+        content: '';
+        z-index: -1;
+        background: linear-gradient(#02091775, #0614231a 48%, #02121d08 61%, #020c18ef 100%);
+      }
+      #loading h1 {
+        position: absolute;
+        margin: 0;
+        top: 22%;
+        transform: translateY(-50%);
+        width: 100%;
+        padding-left: 0.15em;
+        font:
+          400 min(6.5vw, 10vh, 110px)/1.1 Baskerville,
+          'Times New Roman',
+          serif;
+        letter-spacing: 0.15em;
+        text-align: center;
+        text-transform: uppercase;
+        text-shadow: 0 2px 14px #0308118f;
+      }
+      #loading h1 span {
+        /* The edition on its own line, smaller, with wider tracking. */
+        display: block;
+        margin-top: 0.18em;
+        font-size: 0.5em;
+        letter-spacing: 0.32em;
+        padding-left: 0.32em;
+      }
+      @media (max-aspect-ratio: 4/5) {
+        #loading h1 {
+          font-size: 12vw;
+        }
+      }
+      #readout {
+        position: absolute;
+        width: min(64vw, 310px);
+        left: 50%;
+        transform: translateX(-50%);
+        bottom: max(10%, calc(env(safe-area-inset-bottom) + 16px));
+        text-align: center;
+        text-shadow: 0 1px 5px #010811;
+      }
+      #progress {
+        position: relative;
+        text-transform: uppercase;
+        font-size: 11px;
+        line-height: 16px;
+        letter-spacing: 0.2em;
+        font-weight: 500;
+        text-align: left;
+        font-variant-numeric: tabular-nums;
+        padding-bottom: 11px;
+        border-bottom: 2px solid #ecf4ff45;
+      }
+      #progress::after {
+        content: attr(aria-valuenow) '%';
+        position: absolute;
+        right: 0;
+        letter-spacing: 0.09em;
+      }
+      #progress::before {
+        content: '';
+        position: absolute;
+        bottom: -2px;
+        left: 0;
+        width: 100%;
+        height: 2px;
+        transform-origin: left;
+        transform: scaleX(var(--loaded, 0));
+        background: #ffe1a7;
+        box-shadow: 0 0 8px #ffae5370;
+        transition: transform 0.12s linear;
+      }
+      #retry {
+        appearance: none;
+        color: inherit;
+        margin-top: 14px;
+        padding: 12px 26px;
+        border: 1px solid #cfdcef80;
+        background: #04111cc7;
+        border-radius: 4px;
+        font: inherit;
+        cursor: pointer;
+      }
+      #failure:not(:empty),
+      noscript {
+        display: block;
+        font-size: 15px;
+        line-height: 1.45;
+        text-wrap: balance;
+      }
+      #loading.ready {
+        opacity: 0;
+        pointer-events: none;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #loading,
+        #progress::before,
+        #notice,
+        #stick,
+        #stick::after,
+        #zoom {
+          transition: none;
+        }
+      }
+    </style>
+    <script type="module" crossorigin src="./assets/index-nPHXR5mc.js"></script>
+  </head>
+  <body>
+    <section id="loading" aria-labelledby="title">
+      <h1 id="title">Mario Coastliner</h1>
+      <div id="readout">
+        <div
+          id="progress"
+          role="progressbar"
+          aria-label="Caricamento di Mario Coastliner"
+          aria-valuenow="0"
+          hidden
+        >
+          Caricamento
+        </div>
+        <div id="failure" role="alert"></div>
+        <button id="retry" type="button" hidden>Riprova</button>
+        <noscript>Attiva JavaScript per giocare a Mario Coastliner.</noscript>
+      </div>
+      <script>
+        const meter = document.getElementById('progress')
+        const retry = document.getElementById('retry')
+        retry.onclick = () => location.reload()
+        meter.hidden = false
+        function loadingProgress(percent) {
+          meter.setAttribute('aria-valuenow', percent)
+          meter.style.setProperty('--loaded', percent / 100)
+        }
+        document.addEventListener('DOMContentLoaded', () => {
+          if (!meter.dataset.started) {
+            meter.hidden = true
+            document.getElementById('failure').textContent =
+              'Il gioco non ha finito di caricarsi. Controlla la connessione e riprova.'
+            retry.hidden = false
+          }
+        })
+      </script>
+      <img src="./assets/cover-wgLIMfsq.jpg" alt="" fetchpriority="high" />
+    </section>
+    <canvas
+      tabindex="0"
+      role="application"
+      aria-label="Mario Coastliner. W per accelerare, S per rallentare o fare retromarcia, A e D per virare. Trascina per guardarti intorno, usa la rotella per lo zoom. Spazio per la pausa, M per carta e audio, L per i fulmini, E per gli incontri rari, H per l’aiuto."
+    ></canvas>
+    <div id="settings" hidden>
+      <button type="button" id="settings-button" aria-label="Impostazioni" title="Impostazioni"
+        aria-expanded="false" aria-controls="settings-panel">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"
+          fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M3 6.5h3m5 0h10M3 17.5h10m5 0h3" />
+          <circle cx="8.5" cy="6.5" r="2.5" />
+          <circle cx="15.5" cy="17.5" r="2.5" />
+        </svg>
+      </button>
+      <button type="button" id="fullscreen-button" aria-label="Schermo intero" title="Schermo intero (F)">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+        </svg>
+      </button>
+      <div id="settings-panel" hidden>
+        <label>
+          <span>
+            <span id="encounters-title">Incontri rari</span>
+            <small id="encounters-detail">Balene, meduse, rovine e onde anomale</small>
+          </span>
+          <input type="checkbox" role="switch" id="encounters" aria-labelledby="encounters-title"
+            aria-describedby="encounters-detail" aria-keyshortcuts="E" autocomplete="off" />
+        </label>
+        <label>
+          <span>
+            <span id="weather-title">Meteo</span>
+            <small id="weather-detail">Di base un pomeriggio di sole mediterraneo</small>
+          </span>
+          <select id="weather" aria-labelledby="weather-title" autocomplete="off"></select>
+        </label>
+        <label>
+          <span>
+            <span id="time-title">Ora del giorno</span>
+            <small>Sole di metà luglio</small>
+          </span>
+          <select id="time" aria-labelledby="time-title" autocomplete="off"></select>
+        </label>
+        <label id="zone-row">
+          <span>
+            <span id="zone-title">Zona</span>
+            <small>Cambia costa e ricarica il gioco</small>
+          </span>
+          <select id="zone" aria-labelledby="zone-title" autocomplete="off"></select>
+        </label>
+        <label id="destination-row" hidden>
+          <span>
+            <span id="destination-title">Destinazione</span>
+            <small id="port-name">Rotta dal porto</small>
+          </span>
+          <select id="destination" aria-labelledby="destination-title" autocomplete="off"></select>
+        </label>
+        <label id="autopilot-row" hidden>
+          <span>
+            <span id="autopilot-title">Pilota automatico</span>
+            <small id="autopilot-detail">Segue la rotta · se tocchi i comandi torni al timone</small>
+          </span>
+          <input type="checkbox" role="switch" id="autopilot" aria-labelledby="autopilot-title"
+            aria-describedby="autopilot-detail" aria-keyshortcuts="P" autocomplete="off" />
+        </label>
+        <label id="boost-row">
+          <span>
+            <span id="boost-title">Motori</span>
+            <small id="boost-detail">Fuoribordo reali a poppa · B cambia allestimento</small>
+          </span>
+          <select id="boost" aria-labelledby="boost-title" aria-describedby="boost-detail" aria-keyshortcuts="B" autocomplete="off"></select>
+        </label>
+        <p id="credits">Mappe © OpenStreetMap contributors (ODbL) · Rilievi Copernicus DEM © DLR, Airbus, ESA · Fondali EMODnet (CC BY 4.0) · Basato su Coastliner Nabeul Edition di Bechir Lahoueg (MIT) e su Storm Passage</p>
+      </div>
+    </div>
+    <div id="hud" hidden aria-live="off">
+      <div class="row"><span id="hud-compass">000° N</span><span id="hud-speed">0.0 kn</span><span id="hud-auto" hidden>AUTO</span><span id="hud-boost" hidden>TURBO</span></div>
+      <div class="row"><span id="hud-next"></span></div>
+      <div class="row"><span id="hud-place"></span></div>
+      <div class="row"><span id="hud-drive"></span></div>
+      <div class="row" id="hud-cinema-row" hidden><span id="hud-cinema"></span></div>
+      <canvas id="minimap" width="160" height="160" role="button" tabindex="0" aria-label="Minimappa. Apri la carta nautica."></canvas>
+      <canvas id="sounder" width="160" height="64" aria-label="Ecoscandaglio" hidden></canvas>
+      <button id="rescue" type="button" hidden>Chiama i soccorsi (R)</button>
+    </div>
+    <div id="touch" hidden>
+      <div
+        id="stick"
+        role="group"
+        aria-label="Joystick. Su e giù per la velocità, destra e sinistra per virare."
+      ></div>
+      <div id="zoom" role="group" aria-label="Distanza della visuale">
+        <button type="button" aria-label="Avvicina">
+          <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M2 8h12M8 2v12" /></svg>
+        </button>
+        <div
+          id="slider"
+          role="slider"
+          aria-label="Livello di zoom"
+          tabindex="0"
+          aria-orientation="vertical"
+          aria-valuemin="0"
+          aria-valuemax="100"
+        ></div>
+        <button type="button" aria-label="Allontana">
+          <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M2 8h12" /></svg>
+        </button>
+      </div>
+    </div>
+    <div id="notice" role="status"></div>
+    <script>
+      // Solo sul sito vero, non dentro un'altra pagina o in prova.
+      if (window.top === window && location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {})
+    </script>
+  </body>
+</html>

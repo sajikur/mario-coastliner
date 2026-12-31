@@ -854,7 +854,7 @@
           </span>
           <select id="boost" aria-labelledby="boost-title" aria-describedby="boost-detail" aria-keyshortcuts="B" autocomplete="off"></select>
         </label>
-        <p id="credits">Mappe © OpenStreetMap contributors (ODbL) · Rilievi Copernicus DEM © DLR, Airbus, ESA · Fondali EMODnet (CC BY 4.0) · Basato su Coastliner Nabeul Edition di Bechir Lahoueg (MIT) e su Storm Passage</p>
+        <p id="credits">Mappe © OpenStreetMap contributors (ODbL) · Rilievi Copernicus DEM © DLR, Airbus, ESA · Fondali EMODnet (CC BY 4.0) · Basato su Coastliner Nabeul Edition di Bechir Lahoueg (MIT) e su Storm Passage<br><span class="spimari">Adattamento di spimari</span></p>
       </div>
     </div>
     <div id="hud" hidden aria-live="off">
@@ -896,5 +896,9 @@
       // Solo sul sito vero, non dentro un'altra pagina o in prova.
       if (window.top === window && location.protocol === 'https:' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {})
     </script>
+    <script>/* sette tocchi sulla firma mostrano il nome */(function(){var t=[],nome='Mario Spiezio';document.addEventListener('click',function(e){if(!e.target.closest||!e.target.closest('.spimari'))return;var o=Date.now();t.push(o);while(o-t[0]>3500)t.shift();if(t.length<7)return;t=[];
+var v=document.createElement('div');v.style.cssText='position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);font-family:system-ui,sans-serif';
+var c=document.createElement('div');c.style.cssText='background:#16201c;color:#f4f4ee;border-radius:18px;padding:28px 34px;text-align:center;font-size:15px;max-width:84vw';c.textContent='Ideato da';
+var b=document.createElement('div');b.style.cssText='font-size:26px;font-weight:700;margin-top:8px';b.textContent=nome;c.appendChild(b);v.appendChild(c);v.addEventListener('click',function(x){x.stopPropagation();v.remove()});document.body.appendChild(v)},true)})();</script>
   </body>
 </html>
